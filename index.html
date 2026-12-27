@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Joke Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Bricolage+Grotesque:wght@800&family=Caveat+Brush&family=Shrikhand&family=Unbounded:wght@800&family=Playfair+Display:ital,wght@1,800&family=Cinzel:wght@800&family=Abril+Fatface&family=Cormorant+Garamond:wght@700&family=DM+Serif+Display&family=Great+Vibes&family=Pacifico&family=Bebas+Neue&family=Monoton&family=Lobster&family=Dancing+Script:wght@700&family=Rubik+Bubbles&family=Pirata+One&family=Press+Start+2P&family=VT323&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#17161a;color:#fff;font-family:system-ui,sans-serif;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+main{display:flex;flex-wrap:wrap;gap:24px;justify-content:center;max-width:900px;margin:auto}
+canvas{width:min(100%,360px);height:auto;aspect-ratio:9/16;border-radius:16px;align-self:flex-start}
+section{flex:1;min-width:280px;max-width:420px}
+h1{font:32px 'Bagel Fat One',cursive;margin:0 0 8px;color:#FFD43B}
+label,h2{display:block;font-size:14px;margin:16px 0 6px}
+textarea,input[type=text],select{width:100%;padding:12px;font-size:16px;border-radius:10px;border:1px solid #444;background:#232127;color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{min-height:44px;padding:8px 14px;border-radius:10px;border:2px solid transparent;background:#2e2b33;color:#fff;font-size:15px;cursor:pointer}
+button[aria-pressed=true]{border-color:#FFD43B}
+.sw{width:44px;border-radius:50%}
+input[type=color]{width:56px;height:40px;border:0;background:none;vertical-align:middle}
+#save{width:100%;margin-top:20px;background:#FFD43B;color:#17161a;font-weight:700;font-size:18px}
+</style>
+</head>
+<body>
+<main>
+<canvas id="c" width="1080" height="1920" aria-label="Image preview"></canvas>
+<section>
+<div class="row" style="align-items:center"><h1 style="margin:0;flex:1">Joke Studio</h1><button type="button" id="paste">Paste</button><button type="button" id="clear">Clear</button></div>
+<p id="msg" role="status"></p>
+<label for="text">Your text</label>
+<textarea id="text" rows="3">My 2027 goal is to finish my 2026 goals</textarea>
+<label for="handle">Your handle</label>
+<input type="text" id="handle" value="@yourpagename">
+<h2>Font</h2>
+<div class="row" style="align-items:center;flex-wrap:nowrap"><button type="button" id="prev">◀ Previous</button><strong id="fname" aria-live="polite" style="flex:1;text-align:center;font-size:14px"></strong><button type="button" id="next">Next ▶</button></div>
+<select id="font" hidden></select>
+<label>Upload a font (.ttf or .otf) <input type="file" id="fontfile" accept=".ttf,.otf,.woff,.woff2"></label>
+<h2>Themes</h2><button type="button" id="pixel">👾 Pixel theme</button>
+<h2>Art</h2><div class="row" id="art"></div>
+<label>Upload your own PNG <input type="file" id="artfile" accept="image/png,image/webp"></label>
+<label>Art size <input type="range" id="asize" min="200" max="440" value="360"></label>
+<label>Art position <select id="apos"><option value="360">Top</option><option value="1400">Bottom</option></select></label>
+<h2>Text style</h2><div class="row" id="styles"></div>
+<h2>Effect</h2><div class="row" id="effects"></div>
+<h2>Premium colors</h2><div class="row" id="colors"></div>
+<label>Background <input type="color" id="bg" value="#ffd43b"> Text <input type="color" id="fg" value="#17161a"></label>
+<button id="save">Save image</button>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const fonts={'Press Start (pixel)':"400 1px 'Press Start 2P'",'VT323 (pixel terminal)':"400 1px VT323",'Pixelify (soft pixel)':"700 1px 'Pixelify Sans'",'Great Vibes (signature)':"400 1px 'Great Vibes'",'Pacifico (casual)':"400 1px Pacifico",'Dancing (script)':"700 1px 'Dancing Script'",'Lobster (bold script)':"400 1px Lobster",'Bebas (poster)':"400 1px 'Bebas Neue'",'Monoton (neon)':"400 1px Monoton",'Rubik Bubbles':"400 1px 'Rubik Bubbles'",'Pirata (pirate)':"400 1px 'Pirata One'",'Playfair (elegant)':"italic 800 1px 'Playfair Display'",'Cinzel (luxury)':"800 1px Cinzel",'Abril (magazine)':"400 1px 'Abril Fatface'",'Cormorant (classic)':"700 1px 'Cormorant Garamond'",'DM Serif (editorial)':"400 1px 'DM Serif Display'",'Bagel Fat (puffy)':"400 1px 'Bagel Fat One'",'Shrikhand (retro)':"400 1px Shrikhand",'Caveat (handwritten)':"400 1px 'Caveat Brush'",'Bricolage (clean)':"800 1px 'Bricolage Grotesque'",'Unbounded (wide)':"800 1px Unbounded"};
+const palettes=[['Sunshine','#ffd43b','#17161a'],['Emerald','#0f3d33','#f3e5b5'],['Midnight','#14213d','#f5d58a'],['Burgundy','#5a0f24','#f8e1d4'],['Ivory','#f7f3ea','#1c1c1c'],['Lavender','#cdbdf5','#2a1656'],['Black gold','#0b0b0b','#d9b45b']];
+
+const range=(U,l,d)=>ch=>{
+  const n=ch.charCodeAt(0);
+  if(/[A-Z]/.test(ch))return String.fromCodePoint(U+n-65);
+  if(/[a-z]/.test(ch))return String.fromCodePoint(l+n-97);
+  if(d&&/[0-9]/.test(ch))return String.fromCodePoint(d+n-48);
+  return ch;
+};
+const map=(from,to)=>{const t=Array.from(to);return ch=>t[from.indexOf(ch)]||ch};
+const abc='abcdefghijklmnopqrstuvwxyz';
+const flip=map(abc+'.,?!','ɐqɔpǝɟƃɥᴉɾʞlɯuodbɹsʇnʌʍxʎz˙\'¿¡');
+const styles={
+  Normal:s=>s,
+  'Ⓑⓤⓑⓑⓛⓔ':s=>Array.from(s,ch=>/[1-9]/.test(ch)?String.fromCodePoint(0x245F+ +ch):ch==='0'?'⓪':range(0x24B6,0x24D0)(ch)).join(''),
+  '🅓🅐🅡🅚':s=>Array.from(s.toUpperCase(),range(0x1F150,0x1F150)).join(''),
+  '𝓢𝓬𝓻𝓲𝓹𝓽':s=>Array.from(s,range(0x1D4D0,0x1D4EA)).join(''),
+  '𝗕𝗼𝗹𝗱':s=>Array.from(s,range(0x1D5D4,0x1D5EE,0x1D7EC)).join(''),
+  '𝚃𝚢𝚙𝚎':s=>Array.from(s,range(0x1D670,0x1D68A,0x1D7F6)).join(''),
+  'ꜱᴍᴀʟʟ ᴄᴀᴘꜱ':s=>Array.from(s.toLowerCase(),map(abc,'ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ')).join(''),
+  'Ｗｉｄｅ':s=>Array.from(s,ch=>/[!-~]/.test(ch)?String.fromCharCode(ch.charCodeAt(0)+0xFEE0):ch).join(''),
+  'uʍop':s=>s.split('\n').reverse().map(l=>Array.from(l.toLowerCase(),flip).reverse().join('')).join('\n')
+};
+let style='Normal',effect='Flat',file=null,job=0;
+const cv=$('c'),x=cv.getContext('2d');
+
+function wrap(text,max){
+  const out=[];
+  for(const para of text.split('\n')){
+    let line='';
+    for(const word of para.split(' ')){
+      const test=line?line+' '+word:word;
+      if(x.measureText(test).width<=max){line=test;continue}
+      if(line)out.push(line);
+      line='';
+      for(const ch of word){
+        if(x.measureText(line+ch).width>max){out.push(line);line=''}
+        line+=ch;
+      }
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+async function draw(){
+  const mine=++job;
+  const fs=$('font');
+  $('fname').textContent=`${fs.value} (${fs.selectedIndex+1}/${fs.length})`;
+  file=null;
+  const text=styles[style]($('text').value),base=fonts[$('font').value];
+  const bg=$('bg').value,fg=$('fg').value;
+  try{await document.fonts.load(base.replace('1px','100px'),text+$('handle').value)}catch(e){}
+  if(mine!==job)return;
+  x.fillStyle=bg;x.fillRect(0,0,1080,1920);
+  x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';
+  let size=150,lines;
+  do{
+    x.font=base.replace('1px',size+'px');
+    lines=wrap(text,860);
+    if(lines.length*size*1.25<=(art?700:1150))break;
+    size-=4;
+  }while(size>30);
+  lines.forEach((l,i)=>{
+    const y=960+(i-(lines.length-1)/2)*size*1.25;
+    if(effect==='Sticker'){
+      x.strokeStyle=fg;x.lineWidth=size*.24;x.strokeText(l,540,y+size*.07);
+      x.strokeStyle='#fff';x.lineWidth=size*.14;x.strokeText(l,540,y);
+    }
+    if(effect==='3D'){
+      x.fillStyle='#ffffff';
+      for(let d=10;d>0;d--)x.fillText(l,540+d,y+d);
+    }
+    x.save();
+    x.fillStyle=fg;
+    if(effect==='Shadow'){x.shadowColor='rgba(0,0,0,.45)';x.shadowBlur=24;x.shadowOffsetY=14}
+    if(effect==='Neon'){x.shadowColor=fg;x.shadowBlur=45;x.fillText(l,540,y);x.fillText(l,540,y)}
+    if(effect==='Gold'){
+      const g=x.createLinearGradient(0,y-size/2,0,y+size/2);
+      g.addColorStop(0,'#fff1b8');g.addColorStop(.5,'#d4a63c');g.addColorStop(1,'#8a5f14');
+      x.fillStyle=g;x.strokeStyle='#3a2805';x.lineWidth=size*.07;x.strokeText(l,540,y);
+    }
+    if(effect==='Highlight'){
+      const w=x.measureText(l).width;
+      x.fillRect(540-w/2-20,y-size*.6,w+40,size*1.2);
+      x.fillStyle=bg;
+    }
+    if(effect==='Retro'){
+      x.fillStyle='#e4572e';x.fillText(l,556,y+16);
+      x.fillStyle='#17bebb';x.fillText(l,548,y+8);
+      x.fillStyle=fg;
+    }
+    if(effect==='Outline'){x.strokeStyle=fg;x.lineWidth=Math.max(3,size*.035);x.strokeText(l,540,y)}
+    else x.fillText(l,540,y);
+    x.restore();
+  });
+  if($('font').value.includes('pixel')){
+    x.fillStyle=fg;
+    for(let i=40;i<1040;i+=40){x.fillRect(i,40,20,20);x.fillRect(i,1860,20,20)}
+    for(let j=80;j<1840;j+=40){x.fillRect(40,j,20,20);x.fillRect(1020,j,20,20)}
+  }
+  if(art){
+    const k=$('asize').value/Math.max(art.width,art.height),w=art.width*k,h=art.height*k;
+    x.drawImage(art,540-w/2,+$('apos').value-h/2,w,h);
+  }
+  x.font="800 40px 'Bricolage Grotesque',sans-serif";
+  x.fillStyle=fg;x.fillText($('handle').value,540,1650);
+  cv.toBlob(b=>{if(mine===job)file=new File([b],'joke-post.png',{type:'image/png'})},'image/png');
+}
+
+function buttons(id,names,get,set){
+  names.forEach(n=>{
+    const b=document.createElement('button');
+    b.textContent=n;b.setAttribute('aria-pressed',n===get());
+    b.onclick=()=>{
+      set(n);
+      [...$(id).children].forEach(c=>c.setAttribute('aria-pressed',c===b));
+      draw();
+    };
+    $(id).append(b);
+  });
+}
+buttons('styles',Object.keys(styles),()=>style,v=>style=v);
+buttons('effects',['Flat','Sticker','3D','Shadow','Neon','Outline','Gold','Highlight','Retro'],()=>effect,v=>effect=v);
+palettes.forEach(([name,bg,fg])=>{
+  const b=document.createElement('button');
+  b.className='sw';b.title=name;b.setAttribute('aria-label',name);
+  b.style.background=`linear-gradient(135deg,${bg} 50%,${fg} 50%)`;
+  b.onclick=()=>{$('bg').value=bg;$('fg').value=fg;draw()};
+  $('colors').append(b);
+});
+Object.keys(fonts).forEach(n=>$('font').add(new Option(n)));
+try{$('handle').value=localStorage.getItem('handle')||$('handle').value}catch(e){}
+$('handle').addEventListener('input',()=>{try{localStorage.setItem('handle',$('handle').value)}catch(e){}});
+['text','handle','font','bg','fg','asize','apos'].forEach(id=>$(id).addEventListener('input',draw));
+
+$('paste').onclick=async()=>{
+  try{
+    const t=await navigator.clipboard.readText();
+    if(!t){$('msg').textContent='Clipboard is empty.';return}
+    $('text').value=t;$('msg').textContent='';draw();
+  }catch(e){$('text').focus();$('msg').textContent='Paste was blocked. Long-press the text box and choose Paste.'}
+};
+$('clear').onclick=()=>{$('text').value='';$('msg').textContent='';$('text').focus();draw()};
+$('save').onclick=async()=>{
+  if(!file){$('msg').textContent='Still preparing. Tap again in a second.';return}
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file]});$('msg').textContent=''}
+    catch(e){if(e.name!=='AbortError')$('msg').textContent='Could not open the share menu. Open the page in Safari and try again.'}
+  }else{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(file);a.download=file.name;a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    $('msg').textContent='Image downloaded.';
+  }
+};
+let art=null;
+const svg=b=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 100 100" stroke="#17161a" stroke-width="2.5" stroke-linejoin="round">${b}</svg>`);
+const cat='<path d="M18 48L20 14L40 30H60L80 14L82 48C92 92 8 92 18 48Z" fill="#f4a259"/><path d="M42 66q8 9 16 0" fill="none"/>';
+const arts={
+  'Pirate cat':cat+'<path d="M16 36Q50 8 84 36Z" fill="#c0392b"/><path d="M20 40L80 56"/><circle cx="36" cy="52" r="9" fill="#17161a"/><circle cx="64" cy="53" r="4"/>',
+  'Sleepy cat':cat+'<path d="M30 52q6 6 12 0M58 52q6 6 12 0" fill="none"/><text x="78" y="16" font-size="16">z</text>',
+  'Parrot':'<path d="M55 70L70 96L48 82Z" fill="#2d6cdf"/><ellipse cx="48" cy="52" rx="24" ry="34" fill="#2fae5b"/><circle cx="46" cy="32" r="18" fill="#e74c3c"/><circle cx="42" cy="28" r="4" fill="#fff"/><path d="M30 32Q10 34 22 52Q28 42 36 42Z" fill="#ffb000"/><path d="M52 50q26 6 12 30q-16-6-12-30Z" fill="#2d6cdf"/>',
+  'Ship':'<path d="M50 8V66" fill="none"/><path d="M50 12Q84 30 50 58ZM46 18Q18 36 46 58Z" fill="#fff8e7"/><path d="M8 64H92L76 86H24Z" fill="#8b5a2b"/><path d="M4 90q12-8 23 0t23 0t23 0t23 0" fill="none"/>',
+  'Treasure':'<path d="M14 46Q14 16 50 16T86 46Z" fill="#a0622d"/><path d="M14 46H86V84H14Z" fill="#8b5a2b"/><path d="M28 18V84M72 18V84M14 46H86" stroke="#d9b45b" stroke-width="5"/><rect x="42" y="42" width="16" height="18" rx="3" fill="#ffd43b"/>',
+  'Coffee':'<path d="M70 46q26 2 0 28" fill="none" stroke-width="6"/><path d="M20 38H72V70Q70 90 46 90T20 70Z" fill="#fff"/><path d="M34 30q-8-10 2-20M52 30q-8-10 2-20" fill="none"/><circle cx="36" cy="58" r="3"/><circle cx="56" cy="58" r="3"/><path d="M40 70q6 5 12 0" fill="none"/>'
+};
+Object.assign(arts,{
+  'Rocket':'<path d="M50 6Q76 30 66 70H34Q24 30 50 6Z" fill="#fff"/><circle cx="50" cy="36" r="9" fill="#6ec6ff"/><path d="M34 52L18 80L36 70ZM66 52L82 80L64 70Z" fill="#e74c3c"/><path d="M40 72L50 96L60 72Z" fill="#ffb000"/>',
+  'Cactus':'<path d="M40 70V22Q50 8 60 22V70ZM40 50H24V30H32V42H40M60 58H76V36H68V50H60" fill="#2fae5b"/><path d="M28 70H72L66 94H34Z" fill="#c96f4a"/>',
+  'Donut':'<circle cx="50" cy="50" r="40" fill="#d99a5b"/><circle cx="50" cy="47" r="34" fill="#ff8fb1"/><circle cx="50" cy="48" r="12" fill="#fff"/><path d="M30 30l7 4M66 28l-3 8M74 56l-8 2M32 66l6-5M54 72l8 1" stroke="#fff" stroke-width="4"/>'
+});
+const colorsPx={k:'#17161a',r:'#e74c3c',y:'#ffd43b',w:'#ffffff',b:'#3aa0ff',o:'#f4a259'};
+const px=rows=>rows.split(' ').map((r,j)=>[...r].map((c,i)=>c==='.'?'':`<rect x="${i*10+5}" y="${j*10+5}" width="10.3" height="10.3" fill="${colorsPx[c]}" stroke="none"/>`).join('')).join('');
+Object.assign(arts,{
+  'Pixel heart':px('......... .kk...kk. krrk.krrk krwrkrrrk krrrrrrrk .krrrrrk. ..krrrk.. ...krk... ....k....'),
+  'Pixel cat':px('.k.....k. kok...kok kookkkook koooooook kokoookok koooroook koowwwook .koooook. ..kkkkk..'),
+  'Pixel potion':px('...kkk... ...koo... ...k.k... ...k.k... ..kwwwk.. .kbbbbbk. kbwbbbbbk kbbbbbbbk .kkkkkkk.'),
+  'Pixel coin':px('..kkkkk.. .kyyyyyk. kyywyyyyk kyywkyyyk kyywkyyyk kyywkyyyk kyyyyyyyk .kyyyyyk. ..kkkkk..')
+});
+const load=src=>{const i=new Image();i.onload=()=>{art=i;draw()};i.onerror=()=>{$('msg').textContent='Could not read that image.'};i.src=src};
+['None',...Object.keys(arts)].forEach(n=>{
+  const b=document.createElement('button');
+  b.type='button';b.title=n;b.setAttribute('aria-label',n);
+  if(n==='None')b.textContent=n;
+  else{const i=new Image(44,44);i.src=svg(arts[n]);i.alt='';b.append(i)}
+  b.onclick=()=>{if(n==='None'){art=null;draw()}else load(svg(arts[n]))};
+  $('art').append(b);
+});
+const step=d=>{const f=$('font');f.selectedIndex=(f.selectedIndex+d+f.length)%f.length;draw()};
+$('prev').onclick=()=>step(-1);
+$('next').onclick=()=>step(1);
+$('pixel').onclick=()=>{
+  $('font').value='Press Start (pixel)';$('bg').value='#14213d';$('fg').value='#7dffa1';
+  load(svg(arts['Pixel cat']));
+};
+$('artfile').onchange=e=>{const f=e.target.files[0];if(f)load(URL.createObjectURL(f))};
+$('fontfile').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const name='Upload'+Date.now(),face=new FontFace(name,await f.arrayBuffer());
+    await face.load();document.fonts.add(face);
+    fonts[f.name]=`400 1px '${name}'`;
+    $('font').add(new Option(f.name));$('font').value=f.name;draw();
+  }catch(err){$('msg').textContent='Could not read that font.'}
+};
+draw();
+</script>
+</body>
+</html>
